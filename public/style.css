@@ -140,9 +140,8 @@ button.primary:hover { background: linear-gradient(180deg, #f7b670, #ee8e48); }
 }
 @keyframes pop { from { transform: scale(.3); opacity: 0; } }
 .sq.movable:hover .piece { transform: translateY(-3px) scale(1.04); }
-.piece { width: 86%; height: 86%; pointer-events: none; position: relative; z-index: 1; transition: transform .12s; }
-.piece.w { filter: drop-shadow(0 3px 2px rgba(80, 35, 0, 0.35)); }
-.piece.b { filter: drop-shadow(0 3px 2px rgba(60, 25, 0, 0.35)); }
+.piece { width: 92%; height: 92%; pointer-events: none; position: relative; z-index: 1; transition: transform .12s; }
+.piece.w, .piece.b { filter: none; }
 .coord { position: absolute; font-size: 11px; font-weight: 500; color: rgba(130, 64, 14, 0.7); pointer-events: none; }
 .coord.rank { top: 3px; left: 5px; }
 .coord.file { bottom: 2px; right: 5px; }

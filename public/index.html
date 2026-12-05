@@ -18,6 +18,12 @@
       <linearGradient id="gB" x1="0" y1="0" x2="0.35" y2="1">
         <stop offset="0" stop-color="#3a3632"/><stop offset="0.45" stop-color="#151311"/><stop offset="1" stop-color="#050404"/>
       </linearGradient>
+      <filter id="sticker" x="-20%" y="-20%" width="140%" height="150%">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="2.5" result="d"/>
+        <feFlood flood-color="#fff6e8"/><feComposite in2="d" operator="in" result="o"/>
+        <feDropShadow in="o" dx="0" dy="3" stdDeviation="1.5" flood-color="#5a2a00" flood-opacity=".4" result="os"/>
+        <feMerge><feMergeNode in="os"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
     </defs>
   </svg>
 

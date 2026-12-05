@@ -40,8 +40,14 @@
         <article class="card">
           <div class="card-icon">⚔</div>
           <h2>เล่นกับเพื่อน</h2>
-          <p>สร้างห้อง แล้วส่งลิงก์ให้เพื่อนเข้ามาเล่นออนไลน์</p>
+          <p>สร้างห้อง แล้วส่งรหัสห้องหรือลิงก์ให้เพื่อนเข้ามาเล่นออนไลน์</p>
           <button id="createBtn" class="primary">สร้างห้องใหม่</button>
+          <div class="or"><span>หรือเข้าห้องด้วยรหัส</span></div>
+          <form id="joinForm" class="join-row">
+            <input id="joinCode" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="รหัส 6 หลัก">
+            <button type="submit">เข้าห้อง</button>
+          </form>
+          <div id="joinErr" class="err" hidden></div>
         </article>
 
         <article class="card">
@@ -96,8 +102,10 @@
           <div id="status"></div>
 
           <div id="share" hidden>
-            <span>ส่งลิงก์นี้ให้เพื่อน</span>
-            <div class="share-row"><input id="shareLink" readonly><button id="copyBtn">คัดลอก</button></div>
+            <span>รหัสเข้าห้อง</span>
+            <div class="share-code"><strong id="shareCode"></strong><button id="copyCodeBtn">คัดลอกรหัส</button></div>
+            <span>หรือส่งลิงก์นี้ให้เพื่อน</span>
+            <div class="share-row"><input id="shareLink" readonly><button id="copyBtn">คัดลอกลิงก์</button></div>
           </div>
 
           <div class="actions">

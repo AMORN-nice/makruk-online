@@ -36,6 +36,21 @@ function setupLobby() {
     const socket = io();
     socket.emit('create', (id) => { location.search = '?room=' + id; });
   };
+  $('#joinCode').addEventListener('input', (e) => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+    $('#joinErr').hidden = true;
+  });
+  $('#joinForm').onsubmit = (e) => {
+    e.preventDefault();
+    const code = $('#joinCode').value;
+    const err = (msg) => { $('#joinErr').textContent = msg; $('#joinErr').hidden = false; };
+    if (code.length !== 6) return err('ใส่รหัสห้องให้ครบ 6 หลัก');
+    const socket = io();
+    socket.emit('exists', code, (ok) => {
+      if (ok) location.search = '?room=' + code;
+      else { err('ไม่พบห้องนี้ ตรวจรหัสอีกครั้ง'); socket.disconnect(); }
+    });
+  };
   $('#botBtn').onclick = () => {
     const level = $('#levelSeg .on').dataset.v;
     let color = $('#colorSeg .on').dataset.v;
@@ -244,7 +259,8 @@ function render() {
 
   const waiting = !s.seated.w || !s.seated.b;
   $('#share').hidden = !controller.online || !waiting || !s.you;
-  $('#shareLink').value = location.href;
+  $('#shareLink').value = shareUrl();
+  $('#shareCode').textContent = roomId;
 
   const playing = s.you && !s.result && !waiting;
   $('#drawBtn').hidden = !playing || !controller.online;
@@ -322,7 +338,9 @@ function toast(text) {
   clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 1600);
 }
 
-$('#copyBtn').onclick = () => { navigator.clipboard.writeText(location.href); toast('คัดลอกลิงก์แล้ว'); };
+function shareUrl() { return `${location.origin}/?room=${roomId}`; }
+$('#copyBtn').onclick = () => { navigator.clipboard.writeText(shareUrl()); toast('คัดลอกลิงก์แล้ว'); };
+$('#copyCodeBtn').onclick = () => { navigator.clipboard.writeText(roomId); toast('คัดลอกรหัสแล้ว'); };
 $('#resignBtn').onclick = () => { if (confirm('ยืนยันยอมแพ้?')) controller.resign(); };
 $('#drawBtn').onclick = () => controller.offerDraw();
 $('#rematchBtn').onclick = () => controller.rematch();

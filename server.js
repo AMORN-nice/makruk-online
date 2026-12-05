@@ -33,7 +33,8 @@ function newGame(room) {
 
 function createRoom() {
   let id;
-  do { id = crypto.randomBytes(3).toString('hex'); } while (rooms.has(id));
+  // รหัสห้องเป็นตัวเลข 6 หลัก พิมพ์บนมือถือง่าย
+  do { id = String(crypto.randomInt(100000, 1000000)); } while (rooms.has(id));
   const room = { id, seats: { w: null, b: null }, online: { w: 0, b: 0 }, lastActive: Date.now() };
   newGame(room);
   rooms.set(id, room);
@@ -100,6 +101,8 @@ io.on('connection', (socket) => {
     const room = createRoom();
     cb && cb(room.id);
   });
+
+  socket.on('exists', (code, cb) => cb && cb(rooms.has(String(code))));
 
   socket.on('join', ({ roomId, token }) => {
     const room = rooms.get(roomId);

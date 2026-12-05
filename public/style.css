@@ -189,3 +189,20 @@ button.primary:hover { background: linear-gradient(180deg, #f7b670, #ee8e48); }
   .clock { font-size: 22px; min-width: 92px; padding: 5px 10px; }
   #boardWrap { padding: 6px; border-radius: 14px; }
 }
+
+/* ---------- รหัสห้อง ---------- */
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--card-border); }
+.join-row { display: flex; gap: 8px; }
+.join-row input, .share-row input { font: inherit; }
+.join-row input {
+  flex: 1; min-width: 0; padding: 10px 12px; border-radius: 12px; font-size: 18px; letter-spacing: 4px; text-align: center;
+  border: 1px solid var(--card-border); background: rgba(0,0,0,.3); color: var(--text);
+}
+.join-row input:focus { outline: none; border-color: rgba(242, 166, 90, 0.6); }
+.err { color: var(--lose); font-size: 13px; text-align: center; }
+.share-code { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 12px; }
+.share-code strong {
+  font-family: "JetBrains Mono", Consolas, monospace; font-size: 34px; font-weight: 600; letter-spacing: 6px; color: var(--accent);
+}
+.share-code button, .share-row button, .join-row button { white-space: nowrap; }

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14110f">
+  <title>หมากรุกไทยออนไลน์</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&family=JetBrains+Mono:wght@600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="gW" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9e3d8"/>
+      </linearGradient>
+      <linearGradient id="gB" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0" stop-color="#3a3632"/><stop offset="0.45" stop-color="#151311"/><stop offset="1" stop-color="#050404"/>
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <main>
+    <!-- หน้าเมนู -->
+    <section id="lobby" hidden>
+      <header class="hero">
+        <div class="logo"></div>
+        <h1>หมากรุกไทย</h1>
+        <p>เกมกระดานดั้งเดิม · นาฬิกาฝ่ายละ 20 นาที</p>
+      </header>
+
+      <div class="cards">
+        <article class="card">
+          <div class="card-icon">⚔</div>
+          <h2>เล่นกับเพื่อน</h2>
+          <p>สร้างห้อง แล้วส่งลิงก์ให้เพื่อนเข้ามาเล่นออนไลน์</p>
+          <button id="createBtn" class="primary">สร้างห้องใหม่</button>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">♟</div>
+          <h2>เล่นกับบอท</h2>
+          <div class="field">
+            <span>ระดับ</span>
+            <div class="seg" id="levelSeg">
+              <button data-v="1">ง่าย</button>
+              <button data-v="2" class="on">ปานกลาง</button>
+              <button data-v="3">ยาก</button>
+            </div>
+          </div>
+          <div class="field">
+            <span>คุณเล่นฝ่าย</span>
+            <div class="seg" id="colorSeg">
+              <button data-v="w" class="on">ขาว</button>
+              <button data-v="b">ดำ</button>
+              <button data-v="r">สุ่ม</button>
+            </div>
+          </div>
+          <button id="botBtn" class="primary">เริ่มเล่น</button>
+        </article>
+      </div>
+    </section>
+
+    <!-- หน้าเกม -->
+    <section id="game" hidden>
+      <nav class="topbar">
+        <a href="/" class="back">← เมนู</a>
+        <span id="modeChip" class="chip"></span>
+      </nav>
+
+      <div class="layout">
+        <div class="board-col">
+          <div class="player top">
+            <div class="avatar"></div>
+            <div class="info"><div class="label"></div><div class="captured"></div></div>
+            <div class="clock"></div>
+          </div>
+
+          <div id="boardWrap"><div id="board"></div></div>
+
+          <div class="player bottom">
+            <div class="avatar"></div>
+            <div class="info"><div class="label"></div><div class="captured"></div></div>
+            <div class="clock"></div>
+          </div>
+        </div>
+
+        <aside class="side">
+          <div id="status"></div>
+
+          <div id="share" hidden>
+            <span>ส่งลิงก์นี้ให้เพื่อน</span>
+            <div class="share-row"><input id="shareLink" readonly><button id="copyBtn">คัดลอก</button></div>
+          </div>
+
+          <div class="actions">
+            <button id="undoBtn" hidden>↶ ย้อนตา</button>
+            <button id="drawBtn">½ ขอเสมอ</button>
+            <button id="resignBtn">⚑ ยอมแพ้</button>
+            <button id="rematchBtn" hidden class="primary">เล่นอีกตา</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" hidden></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/makruk.js"></script>
+  <script src="pieces.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>

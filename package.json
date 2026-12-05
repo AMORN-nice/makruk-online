@@ -1,0 +1,16 @@
+{
+  "name": "makruk-online",
+  "version": "1.0.0",
+  "description": "หมากรุกไทยออนไลน์ 2 คน พร้อมนาฬิกา 20 นาที",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

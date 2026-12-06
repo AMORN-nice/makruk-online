@@ -78,7 +78,10 @@
     <section id="game" hidden>
       <nav class="topbar">
         <a href="/" class="back">← เมนู</a>
-        <span id="modeChip" class="chip"></span>
+        <div class="topbar-right">
+          <button id="muteBtn" class="icon-btn" title="เปิด/ปิดเสียง"></button>
+          <span id="modeChip" class="chip"></span>
+        </div>
       </nav>
 
       <div class="layout">
@@ -124,6 +127,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/makruk.js"></script>
   <script src="pieces.js"></script>
+  <script src="sound.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

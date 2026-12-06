@@ -206,3 +206,5 @@ button.primary:hover { background: linear-gradient(180deg, #f7b670, #ee8e48); }
   font-family: "JetBrains Mono", Consolas, monospace; font-size: 34px; font-weight: 600; letter-spacing: 6px; color: var(--accent);
 }
 .share-code button, .share-row button, .join-row button { white-space: nowrap; }
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+.icon-btn { width: 36px; height: 36px; padding: 0; border-radius: 10px; font-size: 16px; line-height: 1; }

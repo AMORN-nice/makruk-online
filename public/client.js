@@ -179,7 +179,34 @@ function setupBot() {
 }
 
 // ---------- วาดหน้าจอ ----------
+function countPieces(b) { let n = 0; for (const row of b) for (const p of row) if (p) n++; return n; }
+
+// เล่นเสียงตามสิ่งที่เปลี่ยนไประหว่างสถานะเก่ากับใหม่
+function playSounds(prev, s) {
+  if (!prev) return;
+  const key = (x) => (x.lastMove ? JSON.stringify(x.lastMove) + x.turn : '');
+  const bothIn = (x) => x.seated.w && x.seated.b;
+  if (prev.result && !s.result) return Sound.play('start');           // เริ่มเกมใหม่
+  if (!bothIn(prev) && bothIn(s)) Sound.play('join');                 // คู่แข่งเข้าห้อง
+  if (s.lastMove && key(s) !== key(prev)) {
+    const { from, to } = s.lastMove;
+    const before = prev.board[from[0]][from[1]];
+    const after = s.board[to[0]][to[1]];
+    if (countPieces(s.board) < countPieces(prev.board)) Sound.play('capture');
+    else Sound.play('move');
+    if (before && before.t === 'P' && after && after.t === 'F') setTimeout(() => Sound.play('promote'), 120);
+    if (s.check && !s.result) setTimeout(() => Sound.play('check'), 150);
+  } else if (!s.lastMove && prev.lastMove && !s.result) {
+    Sound.play('move'); // ย้อนตา
+  }
+  if (s.result && !prev.result) {
+    const w = s.result.winner;
+    setTimeout(() => Sound.play(!w ? 'draw' : !s.you || w === s.you ? 'win' : 'lose'), 250);
+  }
+}
+
 function setState(s) {
+  playSounds(state, s);
   state = s; stateAt = performance.now();
   if (selected && !s.legal.some((m) => same(m.from, selected))) selected = null;
   render();
@@ -309,6 +336,7 @@ function clickSquare(r, c) {
   }
   const p = s.board[r][c];
   selected = p && p.c === s.you && !same(selected, [r, c]) ? [r, c] : null;
+  if (selected) Sound.play('select');
   render();
 }
 
@@ -328,6 +356,11 @@ function tickClocks() {
     const clock = el.querySelector('.clock');
     clock.textContent = fmt(ms);
     clock.classList.toggle('low', ms < 60000);
+    // ติ๊กเตือนทุกวินาทีเมื่อเวลาของเราเหลือไม่ถึง 10 วินาที
+    if (state.running && state.turn === color && color === state.you && ms > 0 && ms < 10000) {
+      const sec = Math.ceil(ms / 1000);
+      if (sec !== tickClocks.lastSec) { tickClocks.lastSec = sec; Sound.play('tick'); }
+    }
   }
 }
 setInterval(tickClocks, 200);
@@ -345,6 +378,12 @@ $('#resignBtn').onclick = () => { if (confirm('ยืนยันยอมแพ
 $('#drawBtn').onclick = () => controller.offerDraw();
 $('#rematchBtn').onclick = () => controller.rematch();
 $('#undoBtn').onclick = () => controller.undo();
+function paintMute() {
+  $('#muteBtn').textContent = Sound.muted ? '🔇' : '🔊';
+  $('#muteBtn').setAttribute('aria-label', Sound.muted ? 'เปิดเสียง' : 'ปิดเสียง');
+}
+$('#muteBtn').onclick = () => { Sound.toggle(); paintMute(); if (!Sound.muted) Sound.play('select'); };
+paintMute();
 
 if (roomId) { $('#game').hidden = false; setupOnline(); }
 else if (botLevel) { $('#game').hidden = false; setupBot(); }

@@ -208,3 +208,9 @@ button.primary:hover { background: linear-gradient(180deg, #f7b670, #ee8e48); }
 .share-code button, .share-row button, .join-row button { white-space: nowrap; }
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 .icon-btn { width: 36px; height: 36px; padding: 0; border-radius: 10px; font-size: 16px; line-height: 1; }
+
+/* ---------- โหมด 3D ---------- */
+.view-btn { font-size: 13px; font-weight: 500; }
+#board3d { aspect-ratio: 1; border-radius: 12px; overflow: hidden; cursor: pointer; }
+#board3d canvas { display: block; }
+#boardWrap.is-3d { padding: 4px; background: linear-gradient(145deg, #8a6230, #3a2614); }

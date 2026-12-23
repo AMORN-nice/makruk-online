@@ -11,6 +11,10 @@ const TIME_MS = 20 * 60 * 1000; // 20 นาทีต่อฝ่าย
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/makruk.js', (_req, res) => res.sendFile(path.join(__dirname, 'makruk.js')));
+// three.js สำหรับโหมด 3D (เบราว์เซอร์โหลดเฉพาะเมื่อเปิดโหมดนี้)
+const THREE_DIR = path.join(__dirname, 'node_modules/three');
+app.use('/vendor/three/addons', express.static(path.join(THREE_DIR, 'examples/jsm')));
+app.use('/vendor/three', express.static(path.join(THREE_DIR, 'build')));
 app.get('/healthz', (_req, res) => res.send('ok'));
 const server = http.createServer(app);
 const io = new Server(server);

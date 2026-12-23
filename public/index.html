@@ -8,6 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&family=JetBrains+Mono:wght@600&display=swap">
   <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }
+  </script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -79,6 +82,7 @@
       <nav class="topbar">
         <a href="/" class="back">← เมนู</a>
         <div class="topbar-right">
+          <button id="viewBtn" class="icon-btn view-btn"></button>
           <button id="muteBtn" class="icon-btn" title="เปิด/ปิดเสียง"></button>
           <span id="modeChip" class="chip"></span>
         </div>
@@ -92,7 +96,7 @@
             <div class="clock"></div>
           </div>
 
-          <div id="boardWrap"><div id="board"></div></div>
+          <div id="boardWrap"><div id="board"></div><div id="board3d" hidden></div></div>
 
           <div class="player bottom">
             <div class="avatar"></div>

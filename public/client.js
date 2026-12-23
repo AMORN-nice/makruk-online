@@ -179,6 +179,40 @@ function setupBot() {
 }
 
 // ---------- วาดหน้าจอ ----------
+// มุมมอง 3D เป็นแค่อีกวิธีวาดกระดาน ใช้ state และ clickSquare ชุดเดียวกับ 2D
+let view3d = null;      // มีค่าเฉพาะตอนที่กำลังแสดง 3D
+let view3dReady = null; // promise โหลดครั้งแรกครั้งเดียว
+let want3d = false;
+
+async function setView(to3d) {
+  want3d = to3d;
+  localStorage.setItem('makruk-view', to3d ? '3d' : '2d');
+  $('#viewBtn').textContent = to3d ? '2D' : '3D';
+  $('#viewBtn').title = to3d ? 'เปลี่ยนเป็นกระดาน 2D' : 'เปลี่ยนเป็นกระดาน 3D';
+  let view = null;
+  if (to3d) {
+    if (!view3dReady) toast('กำลังโหลดกระดาน 3D…');
+    try {
+      view3dReady ||= import('/3d/view.js').then((m) => m.createView($('#board3d'), clickSquare));
+      view = await view3dReady;
+    } catch (e) {
+      console.error(e);
+      view3dReady = null;
+      $('#board3d').replaceChildren();
+      if (want3d) { setView(false); toast('เปิดโหมด 3D บนอุปกรณ์นี้ไม่ได้'); }
+      return;
+    }
+    if (!want3d) return; // กดกลับเป็น 2D ระหว่างรอโหลด
+  }
+  if (view3d && !view) view3d.setActive(false);
+  view3d = view;
+  $('#board').hidden = !!view;
+  $('#board3d').hidden = !view;
+  $('#boardWrap').classList.toggle('is-3d', !!view);
+  if (view) view.setActive(true);
+  if (state) render();
+}
+
 function countPieces(b) { let n = 0; for (const row of b) for (const p of row) if (p) n++; return n; }
 
 // เล่นเสียงตามสิ่งที่เปลี่ยนไประหว่างสถานะเก่ากับใหม่
@@ -254,6 +288,7 @@ function render() {
     animEl.style.transform = '';
   }
   lastAnimKey = animKey;
+  if (view3d) view3d.update(s, selected, targets);
 
   const me = s.you || 'w';
   const opp = M.other(me);
@@ -384,6 +419,8 @@ function paintMute() {
 }
 $('#muteBtn').onclick = () => { Sound.toggle(); paintMute(); if (!Sound.muted) Sound.play('select'); };
 paintMute();
+$('#viewBtn').onclick = () => setView(!want3d);
+if (roomId || botLevel) setView(localStorage.getItem('makruk-view') === '3d');
 
 if (roomId) { $('#game').hidden = false; setupOnline(); }
 else if (botLevel) { $('#game').hidden = false; setupBot(); }

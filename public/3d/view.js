@@ -1,25 +1,30 @@
 // มุมมอง 3D ของกระดาน: รับ state เดียวกับกระดาน 2D มาวาด และแจ้งช่องที่ถูกแตะกลับไป ไม่มีกติกาอยู่ในนี้
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { daylight, daylightEnvironment, skyBackground, highlight, label } from './kit.js';
+import * as marble from './theme-marble.js';
+import * as wood from './theme-wood.js';
+import * as maiolica from './theme-maiolica.js';
 import * as steampunk from './theme-steampunk.js';
+
+const THEMES = { marble, wood, maiolica, steampunk };
 
 const FILES = 'abcdefgh';
 const MOVE_MS = 420;
 const at = (r, c) => [c - 3.5, r - 3.5]; // ฝั่งขาวอยู่ทาง -y
 
-export function createView(container, onSquare, theme = steampunk) {
+export function createView(container, onSquare, boardId) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 0.86;
   renderer.shadowMap.enabled = true;
   container.appendChild(renderer.domElement);
   const canvas = renderer.domElement;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(theme.background);
-  scene.fog = new THREE.Fog(theme.background, 22, 42);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(theme.environment(), 0.03).texture;
+  scene.environment = pmrem.fromScene(daylightEnvironment(), 0.02).texture;
   pmrem.dispose();
 
   const root = new THREE.Group(); // แกน z ชี้ขึ้น
@@ -28,16 +33,16 @@ export function createView(container, onSquare, theme = steampunk) {
   const seat = new THREE.Group(); // ส่วนที่หันตามฝั่งของผู้เล่น: ฉาก ไฟ ป้ายพิกัด
   const marks = new THREE.Group();
   const men = new THREE.Group();
-  root.add(theme.board(), seat, marks, men);
-  seat.add(theme.backdrop());
-  const { all, shadow } = theme.lights();
+  root.add(seat, marks, men);
+  const { sun, all } = daylight();
   for (const l of all) { seat.add(l); if (l.target) seat.add(l.target); }
-  shadow.castShadow = true;
-  shadow.shadow.mapSize.set(2048, 2048);
-  Object.assign(shadow.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
-  shadow.shadow.normalBias = 0.03;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
+  sun.shadow.radius = 3;
+  sun.shadow.normalBias = 0.03;
 
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 80);
+  const camera = new THREE.PerspectiveCamera(42, 1, 1, 420);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
   controls.minDistance = 8;
@@ -69,23 +74,42 @@ export function createView(container, onSquare, theme = steampunk) {
     invalidate();
   }).observe(container);
 
+  // ---------- กระดานและฉาก (เลือกได้ ไม่ผูกกับชุดหมาก) ----------
+  const stages = {}; // สร้างเมื่อเลือกครั้งแรก แล้วเก็บไว้
+  let stage = null, theme = null;
+  function setBoard(id) {
+    if (stage && theme === THEMES[id]) return;
+    theme = THEMES[id];
+    if (stage) { root.remove(stage.board); seat.remove(stage.backdrop); }
+    stage = stages[id] ??= { board: theme.board(), backdrop: theme.backdrop(), sky: skyBackground(theme.sky) };
+    root.add(stage.board);
+    seat.add(stage.backdrop);
+    scene.background = stage.sky;
+    scene.fog = new THREE.Fog(theme.sky.horizon, ...theme.sky.fog);
+    drawLabels();
+    invalidate();
+  }
+
   // ---------- ฝั่งที่นั่ง ----------
   let flip = null;
   const labels = new THREE.Group();
   seat.add(labels);
-  function sit(black) {
-    if (flip === black) return;
-    flip = black;
-    seat.rotation.z = black ? Math.PI : 0;
+  function drawLabels() {
     for (const l of labels.children) { l.geometry.dispose(); l.material.map.dispose(); l.material.dispose(); }
     labels.clear();
     for (let i = 0; i < 8; i++) {
-      const n = black ? 7 - i : i;
-      const file = theme.label(FILES[n]), rank = theme.label(String(n + 1));
+      const n = flip ? 7 - i : i;
+      const file = label(FILES[n], theme.labelColor), rank = label(String(n + 1), theme.labelColor);
       file.position.set(i - 3.5, -4.42, 0.065);
       rank.position.set(-4.42, i - 3.5, 0.065);
       labels.add(file, rank);
     }
+  }
+  function sit(black) {
+    if (flip === black) return;
+    flip = black;
+    seat.rotation.z = black ? Math.PI : 0;
+    drawLabels();
     const s = black ? -1 : 1;
     controls.target.set(0, 0, 0.1 * s);
     camera.position.set(0, 11.6, 10.9 * s);
@@ -97,12 +121,12 @@ export function createView(container, onSquare, theme = steampunk) {
   }
 
   // ---------- ตัวหมาก ----------
-  const models = theme.pieces();
+  let sets = { w: 'steampunk', b: 'steampunk' }; // ชุดหมากของแต่ละฝ่าย
   const board = Array.from({ length: 8 }, () => Array(8).fill(null));
 
   function makePiece({ t, c }, r, col) {
     const g = new THREE.Group();
-    for (const [geo, material] of models[c][t]) {
+    for (const [geo, material] of THEMES[sets[c]].pieces()[c][t]) {
       const m = new THREE.Mesh(geo, material);
       m.castShadow = !material.transparent;
       m.receiveShadow = !material.transparent;
@@ -110,7 +134,7 @@ export function createView(container, onSquare, theme = steampunk) {
     }
     // หันหน้าเข้าหาคู่ต่อสู้ ม้าเอียงข้างให้เห็นรูปหัวชัด
     g.rotation.z = (c === 'w' ? Math.PI / 2 : -Math.PI / 2) + (t === 'N' ? 0.8 : 0);
-    g.userData = { t, c, r, col };
+    g.userData = { t, c, r, col, set: sets[c] };
     g.position.set(...at(r, col), 0);
     men.add(g);
     return g;
@@ -119,7 +143,7 @@ export function createView(container, onSquare, theme = steampunk) {
   function sync(target) {
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
       const want = target[r][c], have = board[r][c];
-      if (have && (!want || want.t !== have.userData.t || want.c !== have.userData.c)) { men.remove(have); board[r][c] = null; }
+      if (have && (!want || want.t !== have.userData.t || want.c !== have.userData.c || sets[want.c] !== have.userData.set)) { men.remove(have); board[r][c] = null; }
       if (want && !board[r][c]) board[r][c] = makePiece(want, r, c);
     }
   }
@@ -159,8 +183,8 @@ export function createView(container, onSquare, theme = steampunk) {
 
   // ---------- ไฮไลต์ช่อง ----------
   const markGeo = { fill: new THREE.PlaneGeometry(0.93, 0.93), dot: new THREE.CircleGeometry(0.16, 32), ring: new THREE.RingGeometry(0.42, 0.485, 48) };
-  const markMat = Object.fromEntries(Object.entries({ last: 0.5, select: 0.6, target: 0.95, capture: 0.95, check: 0.75 }).map(([k, opacity]) =>
-    [k, new THREE.MeshBasicMaterial({ color: theme.highlight[k], transparent: true, opacity, depthWrite: false, toneMapped: false })]));
+  const markMat = Object.fromEntries(Object.entries({ last: 0.45, select: 0.65, target: 0.9, capture: 0.95, check: 0.75 }).map(([k, opacity]) =>
+    [k, new THREE.MeshBasicMaterial({ color: highlight[k], transparent: true, opacity, depthWrite: false, toneMapped: false })]));
   function mark(shape, kind, [r, c], z) {
     const m = new THREE.Mesh(markGeo[shape], markMat[kind]);
     m.position.set(...at(r, c), z);
@@ -190,11 +214,14 @@ export function createView(container, onSquare, theme = steampunk) {
   });
 
   let lastKey = null;
+  setBoard(boardId);
   return {
+    setBoard,
     update(s, selected, targets) {
       const key = s.lastMove ? JSON.stringify(s.lastMove) + s.turn : '';
       const isNewMove = active && lastKey !== null && key && key !== lastKey;
-      if (key !== lastKey) endAnim();
+      if (key !== lastKey || s.sets.w !== sets.w || s.sets.b !== sets.b) endAnim();
+      sets = s.sets;
       sit(s.you === 'b');
       if (isNewMove && !matchMedia('(prefers-reduced-motion: reduce)').matches) startMove(s.lastMove, s.board);
       lastKey = key;

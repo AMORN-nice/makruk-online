@@ -1,114 +1,44 @@
-// ธีมสตรีมพังก์: ทองเหลือง ทองแดง เหล็กดำ เฟือง และหลอดแก้วเรืองแสง
-// ธีมหนึ่งต้องส่งออก: background, highlight, lights(), environment(), board(), label(), pieces(), backdrop()
+// ธีมสตรีมพังก์: ทองเหลือง ทองแดง เหล็กดำ เฟือง และหลอดแก้วเรืองแสง ในโรงช่างที่แสงกลางวันส่องถึง
 import * as THREE from 'three';
 import {
   TAU, T, S, R, mul, range, merge, spline, lathe, sphere, torus, box, tube, plate, circle, gear, beads,
-  horse, PROFILE, boardFrame, rng, tileNoise, paintedTexture, ramp,
+  horse, PROFILE, rng, tileNoise, paintedTexture,
 } from './geometry.js';
 
-const metal = (color, roughness, extra) => new THREE.MeshStandardMaterial({ color, metalness: 1, roughness, ...extra });
+import { metal, once, finishPieces, buildBoard, mesher, noiseMap } from './kit.js';
+
 const glow = (color, intensity) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: color, emissiveIntensity: intensity, roughness: 0.6 });
 const glass = (color) => new THREE.MeshStandardMaterial({
   color, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false,
 });
-
 const mat = {
-  brass: metal('#e3b05a', 0.27), copper: metal('#d27a4c', 0.32), iron: metal('#565a61', 0.42),
-  gun: metal('#5d6b7a', 0.3), gunTrim: metal('#8d99a5', 0.3), dark: metal('#221d19', 0.55),
-  amber: glow('#ff6a10', 2.6), teal: glow('#18dccb', 1.5), glassW: glass('#fff0d8'), glassB: glass('#d6fffb'),
+  brass: metal('#d9a950', 0.27), copper: metal('#c9704a', 0.32), iron: metal('#4b4f56', 0.42),
+  gun: metal('#46525f', 0.3), gunTrim: metal('#76828e', 0.3), dark: metal('#221d19', 0.55),
+  amber: glow('#ff7a1a', 1.5), teal: glow('#12cfc0', 1.2), glassW: glass('#fff0d8'), glassB: glass('#d6fffb'),
 };
 
-export const background = '#120c08';
-export const highlight = { last: '#ffe39a', select: '#ffd070', target: '#ffc45a', capture: '#ff7a3a', check: '#ff2a14' };
+export const sky = { top: '#8fb4d4', horizon: '#dfe7ea', ground: '#6b5a4a', fog: [40, 90] };
+export const labelColor = '#f0cf8c';
 
-export function lights() {
-  const key = new THREE.DirectionalLight('#ffdcb0', 2.6);
-  key.position.set(-6, -4, 11);
-  const rim = new THREE.DirectionalLight('#a8d8e0', 0.9);
-  rim.position.set(5, 9, 6);
-  return { shadow: key, all: [key, rim, new THREE.HemisphereLight('#ffd9ae', '#2a1a10', 0.7)] };
-}
-
-// ฉากจำลองขนาดเล็กไว้ให้โลหะสะท้อน
-export function environment() {
-  const scene = new THREE.Scene();
-  const panel = (color, k, w, h, pos) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
-    m.position.set(...pos);
-    m.lookAt(0, 0, 0);
-    scene.add(m);
-  };
-  scene.add(new THREE.Mesh(new THREE.BoxGeometry(24, 14, 24), new THREE.MeshBasicMaterial({ color: '#3a2415', side: THREE.BackSide })));
-  panel('#ffd3a0', 7, 7, 5, [-9, 5, 4]);
-  panel('#ffe6c8', 5, 8, 8, [1, 6.8, 0]);
-  panel('#ffb878', 5, 6, 4, [9, 4, 5]);
-  panel('#a8dcd8', 3, 6, 4, [5, 4, -10]);
-  panel('#ffc890', 3, 8, 3, [-4, 2, 11]);
-  return scene;
-}
-
-// ---------- กระดาน ----------
-export function board() {
-  const g = new THREE.Group();
-  const add = (geo, m, shadow = 'receive') => {
-    const o = new THREE.Mesh(geo, m);
-    o.receiveShadow = true;
-    o.castShadow = shadow === 'cast';
-    g.add(o);
-    return o;
-  };
-  const n = tileNoise(512, [5, 5], 6, 11), c = ramp([[0.3, '#4a3628'], [0.5, '#7a5f48'], [0.7, '#9c7c5c']]);
-  add(new THREE.PlaneGeometry(8.12, 8.12), metal('#ffffff', 1, {
-    map: paintedTexture(512, (x, y) => c(n[y * 512 + x])),
-    roughnessMap: paintedTexture(512, (x, y) => { const v = 175 - 90 * n[y * 512 + x]; return [v, v, v]; }, { color: false }),
-    metalness: 0.85,
-  }));
-  add(merge(range(9).flatMap((i) => {
-    const w = i % 8 ? 0.05 : 0.09;
-    return [[box(w, 8.09, 0.016), T(i - 4, 0, 0)], [box(8.09, w, 0.016), T(0, i - 4, 0)]];
-  })), mat.brass);
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  const rivet = sphere(0.028, 6, 4);
-  add(merge(range(8).flatMap((i) => range(8).flatMap((j) =>
-    corners.map(([sx, sy]) => [rivet, mul(T(i + sx * 0.4 - 3.5, j + sy * 0.4 - 3.5, 0), S(1, 1, 0.6))])))), mat.iron);
-
-  add(boardFrame(), mat.iron, 'cast');
-  const rail = [];
-  for (const [q, w, z] of [[0.1, 0.05, 0.078], [0.64, 0.06, 0.085]]) {
-    const o = 4.06 + q, L = 2 * o + w;
-    for (const s of [-1, 1]) rail.push([box(L, w, 0.03), T(0, s * o, z)], [box(w, L, 0.03), T(s * o, 0, z)]);
-  }
-  // หมุดบนกรอบ เว้นตำแหน่งกึ่งกลางช่องไว้ให้ป้ายพิกัด
-  const stud = sphere(0.05, 8, 5);
-  for (const t of range(9)) for (const s of [-1, 1]) {
-    rail.push([stud, mul(T(t - 4, s * 4.42, 0.055), S(1, 1, 0.6))], [stud, mul(T(s * 4.42, t - 4, 0.055), S(1, 1, 0.6))]);
-  }
-  add(merge(rail), mat.brass);
-  add(merge(corners.flatMap(([sx, sy]) => {
-    const M = T(sx * 4.425, sy * 4.425, 0.08);
-    return [[gear(0.33, 14, 0.06, 0.07, { hole: 0.3 }), M], [sphere(0.09), mul(M, T(0, 0, 0.02))]];
-  })), mat.copper);
-  return g;
-}
-
-// ป้ายพิกัด a-h / 1-8 บนกรอบ
-export function label(text) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  ctx.font = '600 46px Kanit, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#e8bd72';
-  ctx.fillText(text, 32, 34);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
-}
+export const board = () => {
+  const rivet = sphere(0.028, 6, 4), stud = sphere(0.05, 8, 5), corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  return buildBoard({
+    surface: metal('#ffffff', 0.5, { map: noiseMap([5, 5], 11, [[0.3, '#5a4433'], [0.5, '#8a6e55'], [0.7, '#ab8b69']]), metalness: 0.75 }),
+    line: mat.brass, frame: mat.iron, edge: mat.brass,
+    corner: [merge([[gear(0.33, 14, 0.06, 0.07, { hole: 0.3 }), T()], [sphere(0.09), T(0, 0, 0.02)]]), mat.copper],
+    extras: [
+      [merge(range(8).flatMap((i) => range(8).flatMap((k) =>
+        corners.map(([sx, sy]) => [rivet, mul(T(i + sx * 0.4 - 3.5, k + sy * 0.4 - 3.5, 0), S(1, 1, 0.6))])))), mat.iron],
+      // หมุดบนกรอบ เว้นตำแหน่งกึ่งกลางช่องไว้ให้ป้ายพิกัด
+      [merge(range(9).flatMap((t) => [-1, 1].flatMap((s) =>
+        [[stud, mul(T(t - 4, s * 4.42, 0.055), S(1, 1, 0.6))], [stud, mul(T(s * 4.42, t - 4, 0.055), S(1, 1, 0.6))]]))), mat.brass],
+    ],
+  });
+};
 
 // ---------- ตัวหมาก ----------
 // คืนค่า { w: { K: [[geometry, material], ...], ... }, b: {...} } ตัวหมากหันหน้าไปทาง +x
-export function pieces() {
+export const pieces = once(() => {
   const upTo = (P, z) => [...P.filter((p) => p[1] <= z + 1e-6), [0, z, 1]];
   const from = (P, z) => { const q = P.filter((p) => p[1] >= z - 1e-6); return [[0, q[0][1] - 0.003, 1], ...q]; };
   const base = (s) => [gear(0.435 * s, 22, 0.045 * s, 0.085 * s), T(0, 0, 0.0425 * s)];
@@ -168,36 +98,26 @@ export function pieces() {
     glow: plate(star, [], 0.05).translate(0, 0, 0.12),
   };
 
-  const side = (m) => Object.fromEntries(Object.entries(geo).map(([k, parts]) => [k, Object.entries(parts).map(([part, g]) => [g, m[part]])]));
-  return {
-    w: side({ body: mat.brass, trim: mat.copper, glow: mat.amber, glass: mat.glassW }),
-    b: side({ body: mat.gun, trim: mat.gunTrim, glow: mat.teal, glass: mat.glassB }),
-  };
-}
+  return finishPieces(geo,
+    { body: mat.brass, trim: mat.copper, glow: mat.amber, glass: mat.glassW },
+    { body: mat.gun, trim: mat.gunTrim, glow: mat.teal, glass: mat.glassB });
+});
 
 // ---------- ฉากหลัง: โต๊ะช่าง ผนังอิฐ นาฬิกา เฟือง ท่อ หลอดไฟ ----------
 export function backdrop() {
   const g = new THREE.Group();
-  const add = (geo, m, M, cast = false) => {
-    const o = new THREE.Mesh(geo, m);
-    if (M) o.applyMatrix4(M);
-    o.receiveShadow = true;
-    o.castShadow = cast;
-    g.add(o);
-    return o;
-  };
+  const add = mesher(g);
   const face = R(Math.PI / 2, 'X'); // ตั้งแผ่นแบนให้หันเข้าหากระดาน
 
-  const wn = tileNoise(512, [2, 24], 5, 5), wc = ramp([[0.3, '#1c100a'], [0.5, '#3c2415'], [0.7, '#5c3a22']]);
   add(new THREE.PlaneGeometry(60, 40), new THREE.MeshStandardMaterial({
-    map: paintedTexture(512, (x, y) => (y % 128 < 2 ? [14, 8, 5] : wc(wn[y * 512 + x])), { repeat: [5, 5] }), roughness: 0.5, metalness: 0,
+    map: noiseMap([2, 24], 5, [[0.3, '#3a2417'], [0.5, '#5f3f28'], [0.7, '#80593a']], [5, 5]), roughness: 0.55,
   }), T(0, -8, -0.46));
 
   const bn = tileNoise(512, [16, 16], 3, 9), rand = rng(4), tint = range(64).map(() => 0.75 + 0.4 * rand());
   const brick = paintedTexture(512, (x, y) => {
     const row = Math.floor(y / 64), bx = (x + (row % 2) * 64) % 512, col = Math.floor(bx / 128);
     const k = (0.7 + 0.6 * bn[y * 512 + x]) * tint[row * 4 + col];
-    return y % 64 < 5 || bx % 128 < 5 ? [22, 17, 15] : [104 * k, 56 * k, 38 * k];
+    return y % 64 < 5 || bx % 128 < 5 ? [96, 84, 74] : [150 * k, 88 * k, 66 * k];
   }, { repeat: [0.23, 0.3] });
   const Y = 11.5, Z = 3.4, clockR = 3.1;
   const wall = new THREE.ShapeGeometry(Object.assign(new THREE.Shape([[-30, -6], [30, -6], [30, 14], [-30, 14]].map((p) => new THREE.Vector2(...p))),
@@ -206,7 +126,7 @@ export function backdrop() {
 
   // นาฬิกาหน้าต่างกลม
   const W = mul(T(0, Y, Z), face);
-  add(new THREE.CircleGeometry(clockR, 64), new THREE.MeshBasicMaterial({ color: '#cfa972' }), mul(T(0, Y + 0.3, Z), face));
+  add(new THREE.CircleGeometry(clockR, 64), new THREE.MeshBasicMaterial({ color: '#dcebf2' }), mul(T(0, Y + 0.3, Z), face));
   add(merge([[torus(clockR + 0.05, 0.2, 80), T(0, 0, 0.2)], [torus(clockR - 0.3, 0.07, 80), T(0, 0, 0.1)], [torus(1.1, 0.06, 48), T(0, 0, 0.1)],
     ...range(28).map((k) => [sphere(0.08, 8, 5), mul(R(TAU * k / 28, 'Z'), T(clockR + 0.05, 0, 0.4))]),
     ...range(12).map((k) => [box(k % 3 ? 0.09 : 0.16, 0.55, 0.1), mul(R(TAU * k / 12, 'Z'), T(0, clockR - 0.62, 0.1))])]), mat.brass, W);
@@ -228,20 +148,12 @@ export function backdrop() {
     ...range(4).map((k) => [torus(0.25, 0.045, 24), T(3.7, Y - 0.9, k * 2.6 + 0.6)])]), mat.brass);
 
   // หลอดไฟเอดิสัน
-  const halo = haloTexture();
   const lamp = (x, y, s) => {
     const M = mul(T(x, y, -0.46), S(s));
     add(merge([lathe([[0, 0, 1], [0.6, 0, 1], [0.6, 0.1, 1], [0.45, 0.16, 1], [0.2, 0.3], [0.16, 0.7, 1], [0.26, 0.72, 1], [0.26, 1.0, 1], [0.2, 1.05, 1], [0, 1.05, 1]], 32),
       [gear(0.62, 20, 0.06, 0.1), T(0, 0, 0.05)]]), mat.brass, M, true);
-    add(tube(range(13).map((i) => [0.13 * Math.cos(TAU * i / 12), 0.13 * Math.sin(TAU * i / 12), 1.45 + 0.65 * (i % 2)]), 0.016, 60, 5), glow('#ff9a30', 7), M);
+    add(tube(range(13).map((i) => [0.13 * Math.cos(TAU * i / 12), 0.13 * Math.sin(TAU * i / 12), 1.45 + 0.65 * (i % 2)]), 0.016, 60, 5), mat.copper, M);
     add(lathe([[0.18, 1.04, 1], [0.2, 1.2], [0.42, 1.7], [0.46, 2.05], [0.3, 2.45], [0.08, 2.6], [0, 2.62, 1]], 32), mat.glassW, M);
-    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: '#ff9a40', blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.75 }));
-    h.position.set(x, y, -0.46 + 1.8 * s);
-    h.scale.setScalar(3.6 * s);
-    g.add(h);
-    const p = new THREE.PointLight('#ff9a45', 45, 16);
-    p.position.set(x, y - 0.3, -0.46 + 1.8 * s);
-    g.add(p);
   };
   lamp(-6.3, 7.4, 1.2); lamp(6.3, 7.4, 1.2);
 
@@ -250,14 +162,4 @@ export function backdrop() {
     add(gear(r, n, 0.09, 0.14, { hole: 0.2, spokes: 5 }), m, mul(T(x, y, -0.39), R(x, 'Z')), true);
   }
   return g;
-}
-
-function haloTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d'), grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255,255,255,.8)'); grad.addColorStop(0.25, 'rgba(255,255,255,.25)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(canvas);
 }

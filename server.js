@@ -8,6 +8,10 @@ const M = require('./makruk');
 const PORT = process.env.PORT || 3000;
 const TIME_MS = 20 * 60 * 1000; // 20 นาทีต่อฝ่าย
 
+// ชุดหมาก 3D ที่ผู้เล่นเลือกได้ (ต้องตรงกับ public/looks.js)
+const PIECE_SETS = ['marble', 'wood', 'maiolica', 'steampunk'];
+const DEFAULT_SET = 'steampunk';
+
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/makruk.js', (_req, res) => res.sendFile(path.join(__dirname, 'makruk.js')));
@@ -39,7 +43,7 @@ function createRoom() {
   let id;
   // รหัสห้องเป็นตัวเลข 6 หลัก พิมพ์บนมือถือง่าย
   do { id = String(crypto.randomInt(100000, 1000000)); } while (rooms.has(id));
-  const room = { id, seats: { w: null, b: null }, online: { w: 0, b: 0 }, lastActive: Date.now() };
+  const room = { id, seats: { w: null, b: null }, online: { w: 0, b: 0 }, sets: { w: DEFAULT_SET, b: DEFAULT_SET }, lastActive: Date.now() };
   newGame(room);
   rooms.set(id, room);
   return room;
@@ -88,6 +92,7 @@ function stateFor(room, color) {
     running: room.running && !room.result,
     seated: { w: !!room.seats.w, b: !!room.seats.b },
     online: { w: room.online.w > 0, b: room.online.b > 0 },
+    sets: room.sets,
     drawOffer: room.drawOffer,
     rematch: [...room.rematch],
   };
@@ -108,7 +113,7 @@ io.on('connection', (socket) => {
 
   socket.on('exists', (code, cb) => cb && cb(rooms.has(String(code))));
 
-  socket.on('join', ({ roomId, token }) => {
+  socket.on('join', ({ roomId, token, pieces }) => {
     const room = rooms.get(roomId);
     if (!room) return socket.emit('err', 'ไม่พบห้องนี้ (ห้องอาจหมดอายุแล้ว)');
     room.lastActive = Date.now();
@@ -119,7 +124,10 @@ io.on('connection', (socket) => {
     else if (!room.seats.b) { room.seats.b = token; color = 'b'; }
     socket.data = { roomId, color };
     socket.join(roomId);
-    if (color) room.online[color]++;
+    if (color) {
+      room.online[color]++;
+      if (PIECE_SETS.includes(pieces)) room.sets[color] = pieces;
+    }
     broadcast(room);
   });
 
@@ -159,6 +167,10 @@ io.on('connection', (socket) => {
     armFlag(room);
   }));
 
+  socket.on('pieces', withRoom((room, color, id) => {
+    if (PIECE_SETS.includes(id)) room.sets[color] = id;
+  }));
+
   socket.on('resign', withRoom((room, color) => {
     if (!room.result) finish(room, M.other(color), 'resign');
   }));
@@ -181,6 +193,7 @@ io.on('connection', (socket) => {
       const { w, b } = room.seats;
       room.seats = { w: b, b: w };
       room.online = { w: room.online.b, b: room.online.w };
+      room.sets = { w: room.sets.b, b: room.sets.w };
       newGame(room);
       for (const s of io.sockets.adapter.rooms.get(room.id) || []) {
         const sock = io.sockets.sockets.get(s);

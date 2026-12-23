@@ -39,6 +39,17 @@
         <p>เกมกระดานดั้งเดิม · นาฬิกาฝ่ายละ 20 นาที</p>
       </header>
 
+      <div class="card look-card">
+        <div class="field">
+          <span>กระดาน</span>
+          <div class="seg" id="viewSeg">
+            <button data-v="2d">2D</button>
+            <button data-v="3d">3D</button>
+          </div>
+        </div>
+        <div id="lobbyLooks" class="look-rows" hidden></div>
+      </div>
+
       <div class="cards">
         <article class="card">
           <div class="card-icon">⚔</div>
@@ -72,6 +83,7 @@
               <button data-v="r">สุ่ม</button>
             </div>
           </div>
+          <div id="botLooks" hidden></div>
           <button id="botBtn" class="primary">เริ่มเล่น</button>
         </article>
       </div>
@@ -82,6 +94,7 @@
       <nav class="topbar">
         <a href="/" class="back">← เมนู</a>
         <div class="topbar-right">
+          <button id="lookBtn" class="icon-btn look-btn" hidden>เลือกหมาก</button>
           <button id="viewBtn" class="icon-btn view-btn"></button>
           <button id="muteBtn" class="icon-btn" title="เปิด/ปิดเสียง"></button>
           <span id="modeChip" class="chip"></span>
@@ -126,12 +139,18 @@
     </section>
   </main>
 
+  <dialog id="lookDialog">
+    <div id="gameLooks" class="look-rows"></div>
+    <form method="dialog"><button class="primary">เสร็จแล้ว</button></form>
+  </dialog>
+
   <div id="toast" hidden></div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/makruk.js"></script>
   <script src="pieces.js"></script>
   <script src="sound.js"></script>
+  <script src="looks.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

@@ -51,10 +51,13 @@ export function spline(P, n = 5) {
   return out;
 }
 
-// กลึงรูปทรงรอบแกน z
-export function lathe(P, seg = 40, n = 5) {
+// กลึงรูปทรงรอบแกน z; wave(z, มุม) คูณรัศมีเพื่อทำร่องกลีบ
+export function lathe(P, seg = 40, n = 5, wave = null) {
   const pr = spline(P, n), v = [], f = [];
-  for (const [r, z] of pr) for (let k = 0; k < seg; k++) v.push([r * Math.cos(TAU * k / seg), r * Math.sin(TAU * k / seg), z]);
+  for (const [r, z] of pr) for (let k = 0; k < seg; k++) {
+    const a = TAU * k / seg, q = wave ? r * wave(z, a) : r;
+    v.push([q * Math.cos(a), q * Math.sin(a), z]);
+  }
   for (let i = 0; i < pr.length - 1; i++) {
     for (let k = 0; k < seg; k++) {
       const k2 = (k + 1) % seg;
@@ -64,6 +67,12 @@ export function lathe(P, seg = 40, n = 5) {
   return fromFaces(v, f);
 }
 
+// ร่องกลีบ n กลีบระหว่างความสูง z0..z1
+export const flutes = (z0, z1, n, depth) => (z, a) => {
+  if (z <= z0 || z >= z1) return 1;
+  return 1 - depth * Math.sqrt(Math.sin(Math.PI * (z - z0) / (z1 - z0))) * (1 - Math.abs(Math.sin(n * a / 2))) ** 2;
+};
+
 export const sphere = (r, w = 16, h = 10) => finish(new THREE.SphereGeometry(r, w, h));
 export const torus = (R_, r, seg = 40, tube = 8) => finish(new THREE.TorusGeometry(R_, r, tube, seg));
 export const box = (x, y, z) => finish(new THREE.BoxGeometry(x, y, z));
@@ -71,6 +80,34 @@ export const box = (x, y, z) => finish(new THREE.BoxGeometry(x, y, z));
 export function tube(points, r, seg = points.length * 2, radial = 10) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
   return finish(new THREE.TubeGeometry(curve, seg, r, radial));
+}
+
+// ผ้าม่านจับจีบ กว้างตามแกน x ห้อยลงตามแกน z
+export function drape(w, h, folds, depth) {
+  const nx = folds * 12, nz = 12, v = [], f = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const u = i / nx, t = j / nz, a = u * folds * TAU;
+    v.push([(u - 0.5) * w, depth * (Math.sin(a + 0.6 * Math.sin(9 * u) + 0.35 * t * Math.sin(5 * u)) + 0.35 * Math.sin(2.3 * a + t)) * (0.55 + 0.45 * t), h * (1 - t)]);
+  }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = j * (nx + 1) + i; f.push([q, q + nx + 1, q + nx + 2, q + 1]); }
+  return fromFaces(v, f, 180);
+}
+
+// เนินเขา คืนค่าทั้งรูปทรงและฟังก์ชันความสูง (ไว้วางต้นไม้และบ้าน)
+export function hills({ y0, y1, halfWidth, z, amp, seed, base = z, ramp: rise = 14 }) {
+  const rand = rng(seed), waves = range(7).map(() => [0.03 + 0.1 * rand(), 0.03 + 0.07 * rand(), 6 * rand()]);
+  const height = (x, y) => {
+    const q = z + (amp * waves.reduce((s, [a, b, c]) => s + Math.sin(a * x + b * y + c), 0)) / 3.2 + (y - y0) * 0.02;
+    const k = Math.min(1, Math.max(0, (y - y0) / rise));
+    return base + (q - base) * k * k * (3 - 2 * k);
+  };
+  const nx = 70, ny = 32, v = [], f = [];
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const x = -halfWidth + (2 * halfWidth * i) / nx, y = y0 + ((y1 - y0) * j) / ny;
+    v.push([x, y, height(x, y)]);
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * (nx + 1) + i; f.push([q, q + 1, q + nx + 2, q + nx + 1]); }
+  return { geo: fromFaces(v, f, 180), height };
 }
 
 // แผ่นแบนมีรูเจาะ กึ่งกลางความหนาอยู่ที่ z = 0
@@ -96,6 +133,38 @@ export function gear(r, teeth, d, h, { hole = 0, spokes = 0 } = {}) {
     }
   }
   return plate(outline, holes, h);
+}
+
+// ใส่พิกัดลาย (uv) ให้ชิ้นที่รวมแล้ว: พันรอบแกน z สำหรับตัวหมาก
+export function wrapUV(geo, around = 2, up = 1) {
+  const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i += 3) {
+    const u = [0, 1, 2].map((k) => Math.atan2(p.getY(i + k), p.getX(i + k)) / TAU);
+    const top = Math.max(...u);
+    for (const k of [0, 1, 2]) {
+      uv[(i + k) * 2] = (top - u[k] > 0.5 ? u[k] + 1 : u[k]) * around;
+      uv[(i + k) * 2 + 1] = p.getZ(i + k) * up;
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+
+// ฉายลายจากด้านที่แต่ละหน้าหันไป สำหรับของทรงเหลี่ยม
+export function boxUV(geo, scale = 1) {
+  const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+  const [a, b, c] = [0, 0, 0].map(() => new THREE.Vector3());
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a);
+    const n = b.cross(c), [x, y, z] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
+    for (const k of [0, 1, 2]) {
+      a.fromBufferAttribute(p, i + k);
+      const [u, v] = z >= x && z >= y ? [a.x, a.y] : x > y ? [a.y, a.z] : [a.x, a.z];
+      uv.set([u * scale, v * scale], (i + k) * 2);
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
 }
 
 // เม็ดกลมเรียงเป็นวง

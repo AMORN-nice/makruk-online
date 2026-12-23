@@ -32,6 +32,18 @@ function setupLobby() {
       seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     });
   }
+  const paintView = () => {
+    const on = localStorage.getItem('makruk-view') === '3d';
+    for (const b of $$('#viewSeg button')) b.classList.toggle('on', (b.dataset.v === '3d') === on);
+    $('#lobbyLooks').hidden = $('#botLooks').hidden = !on;
+  };
+  $('#viewSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) { localStorage.setItem('makruk-view', b.dataset.v); paintView(); }
+  });
+  Looks.mount($('#lobbyLooks'), [['ตัวหมากของคุณ', 'mine'], ['กระดานและฉาก', 'board']]);
+  Looks.mount($('#botLooks'), [['ตัวหมากของบอท', 'bot']]);
+  paintView();
   $('#createBtn').onclick = () => {
     const socket = io();
     socket.emit('create', (id) => { location.search = '?room=' + id; });
@@ -64,12 +76,13 @@ function setupOnline() {
   const socket = io();
   let token = sessionStorage.getItem('makruk-token');
   if (!token) { token = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('makruk-token', token); }
-  socket.on('connect', () => socket.emit('join', { roomId, token }));
+  socket.on('connect', () => socket.emit('join', { roomId, token, pieces: Looks.get('mine') }));
   socket.on('err', (msg) => { $('#status').textContent = msg; });
   socket.on('state', (s) => setState(s));
   $('#modeChip').textContent = `ออนไลน์ · ห้อง ${roomId}`;
   controller = {
     online: true,
+    looksChanged: () => socket.emit('pieces', Looks.get('mine')),
     move: (mv) => socket.emit('move', mv),
     resign: () => socket.emit('resign'),
     offerDraw: () => socket.emit('offerDraw'),
@@ -144,6 +157,7 @@ function setupBot() {
       lastMove: g.lastMove, check: M.inCheck(g.board, g.turn) ? M.findKing(g.board, g.turn) : null,
       result: g.result, clock: { w: remaining('w'), b: remaining('b') }, running: g.running && !g.result,
       seated: { w: true, b: true }, online: { w: true, b: true }, drawOffer: null, rematch: [],
+      sets: { [you]: Looks.get('mine'), [M.other(you)]: Looks.get('bot') },
       thinking, canUndo: history.length > 0 && !thinking,
     });
   }
@@ -160,6 +174,7 @@ function setupBot() {
 
   controller = {
     online: false,
+    looksChanged: publish,
     move: play,
     resign: () => { gameId++; thinking = false; finish(M.other(you), 'resign'); publish(); },
     rematch: () => { you = M.other(you); newGame(); },
@@ -193,7 +208,7 @@ async function setView(to3d) {
   if (to3d) {
     if (!view3dReady) toast('กำลังโหลดกระดาน 3D…');
     try {
-      view3dReady ||= import('/3d/view.js').then((m) => m.createView($('#board3d'), clickSquare));
+      view3dReady ||= import('/3d/view.js').then((m) => m.createView($('#board3d'), clickSquare, Looks.get('board')));
       view = await view3dReady;
     } catch (e) {
       console.error(e);
@@ -209,7 +224,8 @@ async function setView(to3d) {
   $('#board').hidden = !!view;
   $('#board3d').hidden = !view;
   $('#boardWrap').classList.toggle('is-3d', !!view);
-  if (view) view.setActive(true);
+  $('#lookBtn').hidden = !view;
+  if (view) { view.setActive(true); view.setBoard(Looks.get('board')); }
   if (state) render();
 }
 
@@ -420,7 +436,15 @@ function paintMute() {
 $('#muteBtn').onclick = () => { Sound.toggle(); paintMute(); if (!Sound.muted) Sound.play('select'); };
 paintMute();
 $('#viewBtn').onclick = () => setView(!want3d);
-if (roomId || botLevel) setView(localStorage.getItem('makruk-view') === '3d');
+$('#lookBtn').onclick = () => $('#lookDialog').showModal();
+if (roomId || botLevel) {
+  Looks.mount($('#gameLooks'), [['ตัวหมากของคุณ', 'mine'], ...(botLevel && !roomId ? [['ตัวหมากของบอท', 'bot']] : []), ['กระดานและฉาก', 'board']]);
+  Looks.onChange((key) => {
+    if (key !== 'board') controller.looksChanged();
+    else if (view3d) view3d.setBoard(Looks.get('board'));
+  });
+  setView(localStorage.getItem('makruk-view') === '3d');
+}
 
 if (roomId) { $('#game').hidden = false; setupOnline(); }
 else if (botLevel) { $('#game').hidden = false; setupBot(); }
